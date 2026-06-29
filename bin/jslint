@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Dockerized eslint. Lints browser JS using the baked-in config in the
+# js-tools image (~/Projects/docker-js-tools). No node/npm needed on the host.
+#
+# Usage:
+#   jslint [files-or-globs...]    # defaults to "." (current dir) if no args
+#   jslint --fix src/app.js       # any eslint flag is forwarded
+set -euo pipefail
+
+IMAGE="js-tools:latest"
+
+if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+  echo "jslint: image '$IMAGE' not found. Build it with:" >&2
+  echo "  make -C ~/Projects/docker-js-tools build" >&2
+  exit 1
+fi
+
+# No targets given -> lint the current directory.
+if [ "$#" -eq 0 ]; then
+  set -- .
+fi
+
+exec docker run --rm -i \
+  --user "$(id -u):$(id -g)" \
+  -v "$PWD":/work -w /work \
+  "$IMAGE" \
+  eslint --config /opt/jstools/eslint.config.mjs "$@"
